@@ -804,6 +804,64 @@ function stoneTableSet() {
   LAYER.khac.push(grp);
 }
 
+// ===== Cửa sổ phòng khách (mặt có tủ đông) thay bằng bản sao cửa sổ bếp: cùng kích thước, cao độ, vật liệu =====
+function livingWindow() {
+  const K = new THREE.Box3(new THREE.Vector3(49.50, 1.64, -84.57), new THREE.Vector3(50.92, 3.11, -84.33));   // cửa sổ bếp
+  const L = new THREE.Box3(new THREE.Vector3(42.80, 1.50, -84.57), new THREE.Vector3(44.28, 3.55, -84.33));   // cửa sổ phòng khách cũ
+  const DX = (42.841 + 44.242) / 2 - (49.511 + 50.911) / 2, V = new THREE.Vector3();
+  const OLD = ['Nhôm singfa', 'Kính', 'Metal Color_A10', 'Aluminium Color M08'];   // giữ lại mặt vách ô cửa cũ (bịt bù trên/dưới)
+  const out = new Map(), meshes = []; scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    const g = o.geometry, n = g.attributes.position.count; if (n < 3) continue;
+    const box = new THREE.Box3().setFromBufferAttribute(g.attributes.position).applyMatrix4(o.matrixWorld);
+    if (!box.intersectsBox(K) && !box.intersectsBox(L)) continue;
+    const idx = g.index ? g.index.array : null, I = k => idx ? idx[k] : k, cnt = idx ? idx.length : n, keep = []; let changed = false;
+    const nor = g.attributes.normal, uv = g.attributes.uv;
+    for (let t = 0; t < cnt; t += 3) {
+      const ids = [I(t), I(t + 1), I(t + 2)], P = ids.map(i => V.fromBufferAttribute(g.attributes.position, i).applyMatrix4(o.matrixWorld).clone());
+      if (o.material.name !== 'default_face_material' && P.every(p => K.containsPoint(p))) {   // chép cửa sổ bếp (khung, kính, bậu) sang vị trí phòng khách
+        const arr = out.get(o.material) || out.set(o.material, []).get(o.material);
+        ids.forEach((i, k) => { const nn = nor ? new THREE.Vector3().fromBufferAttribute(nor, i).transformDirection(o.matrixWorld) : new THREE.Vector3(0, 0, 1);
+          arr.push([P[k].x + DX, P[k].y, P[k].z, nn.x, nn.y, nn.z, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0]); });
+      }
+      if (OLD.includes(o.material.name) && P.every(p => L.containsPoint(p))) { changed = true; continue; }   // bỏ cửa sổ nhôm cũ + mặt vách ô cửa cũ
+      keep.push(...ids);
+    }
+    if (changed) g.setIndex(keep);
+  }
+  for (const [mat, vs] of out) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(vs.flatMap(v => v.slice(0, 3)), 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(vs.flatMap(v => v.slice(3, 6)), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(vs.flatMap(v => v.slice(6, 8)), 2));
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
+  // khoét lỗ tường (mặt ngoài z≈-84.34 và mặt trong z≈-84.56) đúng kích thước cửa sổ bếp, rồi ốp 4 mặt vách ô cửa
+  const H0 = [42.841, 1.65], H1 = [44.242, 3.10], wallTris = new Map();
+  const clip = (poly, ax, v, keepLess) => { const r = []; for (let k = 0; k < poly.length; k++) { const a = poly[k], b = poly[(k + 1) % poly.length];
+      const ia = keepLess ? a[ax] <= v : a[ax] >= v, ib = keepLess ? b[ax] <= v : b[ax] >= v;
+      if (ia) r.push(a); if (ia !== ib) { const t = (v - a[ax]) / (b[ax] - a[ax]); r.push(a.map((x, i) => x + (b[i] - x) * t)); } } return r; };
+  scene.traverse(o => { if (!o.isMesh || !(o.material.name || '').startsWith('default_face_material') || !o.geometry.index) return;
+    const g = o.geometry, p = g.attributes.position, idx = g.index.array, keep = []; let changed = false;
+    for (let t = 0; t < idx.length; t += 3) {
+      const P = [0, 1, 2].map(k => V.fromBufferAttribute(p, idx[t + k]).applyMatrix4(o.matrixWorld).toArray());
+      const zf = P.every(q => Math.abs(q[2] + 84.338) < .012) || P.every(q => Math.abs(q[2] + 84.559) < .012);
+      const xs = P.map(q => q[0]), ys = P.map(q => q[1]);
+      if (!zf || Math.max(...xs) <= H0[0] || Math.min(...xs) >= H1[0] || Math.max(...ys) <= H0[1] || Math.min(...ys) >= H1[1]) { keep.push(idx[t], idx[t + 1], idx[t + 2]); continue; }
+      changed = true;
+      const pieces = [clip(P, 0, H0[0], true), clip(P, 0, H1[0], false),
+        clip(clip(clip(P, 0, H0[0], false), 0, H1[0], true), 1, H0[1], true), clip(clip(clip(P, 0, H0[0], false), 0, H1[0], true), 1, H1[1], false)];
+      const arr = wallTris.get(o.material) || wallTris.set(o.material, []).get(o.material);
+      for (const poly of pieces) for (let k = 1; k + 1 < poly.length; k++) arr.push(poly[0], poly[k], poly[k + 1]);
+    }
+    if (changed) g.setIndex(keep); });
+  for (const [mat, vs] of wallTris) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vs.flat(), 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.material.side = THREE.DoubleSide; m.castShadow = m.receiveShadow = true; scene.add(m); }
+  let wallMat = [...wallTris.keys()][0];
+  const rev = (x0, x1, y0, y1) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, .221), wallMat); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, -84.4485); b.receiveShadow = true; scene.add(b); };
+  rev(H0[0] - .01, H0[0], H0[1], H1[1]); rev(H1[0], H1[0] + .01, H0[1], H1[1]); rev(H0[0], H1[0], H1[1], H1[1] + .01);
+}
+
 function setLayer(k, v) { LAYER[k].forEach(m => m.visible = v); LAYER_OFF[k].forEach(m => m.visible = !v); }
 // ---------- Bảng ẩn / hiện lớp (thêm lớp mới: thêm vào LAYERS và LAYER) ----------
 const LAYERS = [['nha', 'Nhà chính'], ['khac', 'Sân vườn, khác'], ['tho2', 'Phòng thờ 2'], ['tudong', 'Tủ đông'], ['xemay', 'Xe máy'], ['maygiat', 'Máy giặt'], ['maiton', 'Mái tôn'], ['rao', 'Tường rào, cổng'], ['wc', 'Nhà vệ sinh (WC)']];
@@ -849,6 +907,7 @@ loader.load(params.get('model') || 'model.glb', g => {
   layersFenceWC(root);
   brightenBits(root);
   worshipFront(root);
+  livingWindow();
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
   box.getCenter(C); C.y = box.min.y; R = Math.max(size.x, size.z) * .75;
   controls.maxDistance = R * 8; controls.minDistance = .3;
