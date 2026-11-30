@@ -538,7 +538,7 @@ function fixFlicker(root) {
   dropCovered(root, ['[Color D05]1'], ['Wood Cherry Original'], [[41.4, .7, -91.4], [42.6, 3.0, -84.9]]); // 2 cánh cửa gỗ hiên trái
   liftTris(root, ['<DarkGray>1'], [[42.2, .74, -84.35], [55.2, 1.44, -84.32]], new THREE.Vector3(0, 0, .005)); // dải sơn tím chân tường
   liftTris(root, ['Material~1'], [[49.9, 3.7, -81.35], [51.3, 3.9, -79.8]], new THREE.Vector3(0, .01, 0));      // tấm che xanh trên khối bể nước
-  scene.add(cladBox(40.69, 55.15, 0, .748, -92.35, -92.34));               // chân nhà mặt sau: gạch thẻ như mặt trước
+  scene.add(cladBox(41.49, 55.15, 0, .748, -92.35, -92.34));               // chân nhà mặt sau: gạch thẻ như mặt trước (từ góc tường phòng thờ)
   scene.add(cladBox(55.14, 55.15, 0, .748, -92.35, -84.33));               // chân nhà mặt bên phải
   stoneSkin(root, { x0: 39.4, x1: 40.75, z0: -92.4, z1: -84.36 });          // hè trái: cổ bậc, bệ hoa, mép hè
   stoneSkin(root, { x0: 45.45, x1: 46.6, z0: -84.33, z1: -81.4 });          // bậc lên hiên phải (cạnh chỗ để xe)
@@ -682,6 +682,91 @@ function layerHouseRest(root) {
   }
 }
 
+// ===== Mặt tiền phòng thờ (theo nội thất): bỏ hiên + 5 bậc + cây, bịt cửa đi → cửa sổ gỗ, bồn hoa đá, bệ liền khối =====
+function worshipFront(root) {
+  const ZC = -88.56, WALL_X = 41.49, V = new THREE.Vector3();
+  const PORCH = ['Concrete Aggregate Smoke', '[Concrete Aggregate Smoke]1', '[Asphalt New]1', 'Material__5'];
+  const meshes = []; scene.traverse(o => { if (o.isMesh && !o.userData.wf) meshes.push(o); });
+  // lấy thuộc tính 1 đỉnh (toạ độ thật, pháp tuyến, uv)
+  const attrs = (o, i) => { V.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(o.matrixWorld);
+    const n = o.geometry.attributes.normal, u = o.geometry.attributes.uv;
+    return { p: V.clone(), n: n ? new THREE.Vector3().fromBufferAttribute(n, i).transformDirection(o.matrixWorld) : new THREE.Vector3(0, 1, 0), u: u ? [u.getX(i), u.getY(i)] : [0, 0] }; };
+  const lerp = (a, b, t) => ({ p: a.p.clone().lerp(b.p, t), n: a.n.clone().lerp(b.n, t).normalize(), u: [a.u[0] + (b.u[0] - a.u[0]) * t, a.u[1] + (b.u[1] - a.u[1]) * t] });
+  const out = new Map();   // material → mảng đỉnh tam giác mới (toạ độ thật)
+  const emit = (mat, vs) => { (out.get(mat) || out.set(mat, []).get(mat)).push(...vs); };
+  const door = new THREE.Box3(new THREE.Vector3(41.44, .7, -91.36), new THREE.Vector3(41.76, 3.3, -89.54));
+  const mapY = y => y <= 2.605 ? 1.65 + (y - .75) * (.95 / 1.85) : y;     // cửa đi 0.75–2.60 → cửa sổ 1.65–2.60 (bệ 0.9 m trên nền)
+  for (const o of meshes) {
+    const g = o.geometry, n = g.attributes.position.count; if (n < 3) continue;
+    const idx = g.index ? g.index.array : null, I = k => idx ? idx[k] : k, cnt = idx ? idx.length : n;
+    const name = o.material.name || '', porch = PORCH.includes(name) || name === 'default_face_material' || name === 'default_face_material85';
+    const doorMat = ['Wood Cherry Original', '[Color D05]1', 'Material10', 'ARC94', 'default_face_material'].includes(name);
+    if (!porch && !doorMat) continue;
+    o.updateMatrixWorld(true);
+    const keep = []; let changed = false;
+    for (let t = 0; t < cnt; t += 3) {
+      const A = [attrs(o, I(t)), attrs(o, I(t + 1)), attrs(o, I(t + 2))];
+      // 1) cửa đi → cửa sổ: dồn hình cửa (cánh hoa văn, khung, ô thoáng) lên đoạn 1.65–2.60
+      if (doorMat && A.every(a => door.containsPoint(a.p))) { for (const a of A) a.p.y = mapY(a.p.y); emit(o.material, A); changed = true; continue; }
+      // 2) hiên + bậc trước phòng thờ: cắt bỏ phần z < ZC
+      if (name === 'Material__5') {   // 2 cây cọ cạnh bậc phòng thờ: bỏ cả cây
+        const cx = (A[0].p.x + A[1].p.x + A[2].p.x) / 3, cz = (A[0].p.z + A[1].p.z + A[2].p.z) / 3;
+        if (cx > 39.3 && cx < 41.5 && cz > -92.7 && cz < ZC + .05) { changed = true; continue; }
+        keep.push(I(t), I(t + 1), I(t + 2)); continue; }
+      // mặt sau bệ hiên (chạy dài theo tường sau nhà, z = -92.34): cắt bỏ đoạn thò ra trước tường phòng thờ (x < WALL_X)
+      if (porch && A.every(a => Math.abs(a.p.z + 92.338) < .015 && a.p.y < .8) && A.some(a => a.p.x < WALL_X - 1e-3)) {
+        changed = true; if (A.every(a => a.p.x <= WALL_X + 1e-3)) continue;
+        const poly = []; for (let k = 0; k < 3; k++) { const a = A[k], b = A[(k + 1) % 3], ia = a.p.x >= WALL_X, ib = b.p.x >= WALL_X;
+          if (ia) poly.push(a); if (ia !== ib) poly.push(lerp(a, b, (WALL_X - a.p.x) / (b.p.x - a.p.x))); }
+        for (let k = 1; k + 1 < poly.length; k++) emit(o.material, [poly[0], poly[k], poly[k + 1]]);
+        continue; }
+      const lim = name.startsWith('default_face_material') ? WALL_X - .02 : 42.35;
+      const cand = porch && A.every(a => a.p.x > 39.3 && a.p.x < lim && a.p.y < .8 && a.p.z > -92.7 && a.p.z < -84);
+      if (!cand || A.every(a => a.p.z >= ZC - 1e-4)) { keep.push(I(t), I(t + 1), I(t + 2)); continue; }
+      changed = true;
+      if (A.every(a => a.p.z < ZC + 1e-4)) continue;
+      const poly = [];   // cắt tam giác theo mặt z = ZC, giữ phần z >= ZC
+      for (let k = 0; k < 3; k++) { const a = A[k], b = A[(k + 1) % 3], ia = a.p.z >= ZC, ib = b.p.z >= ZC;
+        if (ia) poly.push(a); if (ia !== ib) poly.push(lerp(a, b, (ZC - a.p.z) / (b.p.z - a.p.z))); }
+      for (let k = 1; k + 1 < poly.length; k++) emit(o.material, [poly[0], poly[k], poly[k + 1]]);
+    }
+    if (changed) { if (!g.index) g.setIndex([...Array(n).keys()]); g.setIndex(keep); }
+  }
+  for (const [mat, vs] of out) {
+    const pos = [], nor = [], uv = [];
+    for (const v of vs) { pos.push(v.p.x, v.p.y, v.p.z); nor.push(v.n.x, v.n.y, v.n.z); uv.push(...v.u); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.userData.wf = true; scene.add(m);
+  }
+  // 3) xây bịt phần dưới cửa sổ (0.75–1.65) cùng vật liệu tường nhà
+  let wallMat = null; { const rc = new THREE.Raycaster(new THREE.Vector3(40.5, 1.2, -91.8), new THREE.Vector3(1, 0, 0)); const hit = rc.intersectObjects(scene.children, true).find(x => x.object.isMesh && x.object.material.name === 'default_face_material'); if (hit) wallMat = hit.object.material; }   // đúng vật liệu tường mặt tiền phòng thờ
+  const plain = (x0, x1, y0, y1, z0, z1, mat) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+    b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = b.receiveShadow = true; b.userData.wf = true; scene.add(b); return b; };
+  plain(WALL_X, 41.69, .75, 1.65, -91.31, -89.59, wallMat || new THREE.MeshStandardMaterial({ color: CREAM }));
+  // 4) đá ốp cùng vật liệu ngoại thất (đá xám hè/bậc), UV theo mét để vân liền khối
+  let stone = null; scene.traverse(o => { if (!stone && o.isMesh && o.material.name === '[Concrete Aggregate Smoke]1' && o.material.map) stone = o.material; });
+  const U = 3.2808, stoneBox = (x0, x1, y0, y1, z0, z1, mat = stone) => {
+    const b = plain(x0, x1, y0, y1, z0, z1, mat), p = b.geometry.attributes.position, nn = b.geometry.attributes.normal, uv = b.geometry.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i) + b.position.x, y = p.getY(i) + b.position.y, z = p.getZ(i) + b.position.z;
+      if (Math.abs(nn.getX(i)) > .5) uv.setXY(i, z * U, y * U); else if (Math.abs(nn.getZ(i)) > .5) uv.setXY(i, x * U, y * U); else uv.setXY(i, x * U, z * U); }
+    return b; };
+  // mặt bệ phía phòng thờ: liền từ mép ngoài bệ cột tới tường nhà (bằng mép hiên, mép tường giáp phòng khách – phòng thờ)
+  stoneBox(39.49, WALL_X, 0, .75, ZC - .02, ZC);
+  // bồn hoa: dọc chân tường phòng thờ, rộng 30 cm, cao từ mặt sân tới cốt nền (0.75)
+  const BX0 = WALL_X - .30, BZ0 = -92.34, BZ1 = ZC - .02, T = .03;
+  stoneBox(BX0, BX0 + T, 0, .75, BZ0, BZ1); stoneBox(BX0 + T, WALL_X, 0, .75, BZ0, BZ0 + T); stoneBox(BX0 + T, WALL_X, 0, .75, BZ1 - T, BZ1);
+  stoneBox(WALL_X - T, WALL_X, 0, .75, BZ0 + T, BZ1 - T);
+  plain(BX0 + T, WALL_X - T, 0, .69, BZ0 + T, BZ1 - T, new THREE.MeshStandardMaterial({ color: 0x3b2b1f, roughness: 1 }));
+  const leafM = [new THREE.MeshStandardMaterial({ color: 0x3f7a2e, roughness: .7, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0x5c9a3a, roughness: .7, side: THREE.DoubleSide })];
+  const leafG = new THREE.PlaneGeometry(.045, .34); leafG.translate(0, .17, 0);
+  for (let z = BZ0 + .22; z < BZ1 - .1; z += .4) {
+    const grp = new THREE.Group(); grp.position.set((BX0 + WALL_X) / 2, .69, z); grp.userData.wf = true; scene.add(grp);
+    for (let i = 0; i < 16; i++) { const l = new THREE.Mesh(leafG, leafM[i % 2]); const s = .75 + Math.random() * .5;
+      l.scale.set(s, s, s); l.rotation.set(0, i * 2.4 + Math.random(), 0); l.rotateX(-(.25 + Math.random() * .85)); l.castShadow = true; grp.add(l); }
+  }
+}
+
 function setLayer(k, v) { LAYER[k].forEach(m => m.visible = v); LAYER_OFF[k].forEach(m => m.visible = !v); }
 // ---------- Bảng ẩn / hiện lớp (thêm lớp mới: thêm vào LAYERS và LAYER) ----------
 const LAYERS = [['nha', 'Nhà chính'], ['khac', 'Sân vườn, khác'], ['tho2', 'Phòng thờ 2'], ['tudong', 'Tủ đông'], ['xemay', 'Xe máy'], ['maygiat', 'Máy giặt'], ['maiton', 'Mái tôn'], ['rao', 'Tường rào, cổng'], ['wc', 'Nhà vệ sinh (WC)']];
@@ -726,6 +811,7 @@ loader.load(params.get('model') || 'model.glb', g => {
   addTinRoof();
   layersFenceWC(root);
   brightenBits(root);
+  worshipFront(root);
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
   box.getCenter(C); C.y = box.min.y; R = Math.max(size.x, size.z) * .75;
   controls.maxDistance = R * 8; controls.minDistance = .3;
