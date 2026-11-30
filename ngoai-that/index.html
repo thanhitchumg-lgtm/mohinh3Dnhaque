@@ -767,6 +767,43 @@ function worshipFront(root) {
   }
 }
 
+// ===== Bộ bàn ghế đá tự nhiên (đá đen vân trắng) trên sân, trước bồn hoa phòng thờ =====
+function stoneTableSet() {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = 'rgb(158,159,161)'; g.fillRect(0, 0, S, S);   // đá granite xám sáng như bên nội thất
+  for (let i = 0; i < 12; i++) { const x = Math.random() * S, y = Math.random() * S, r = 200 + Math.random() * 300;
+    const gr = g.createRadialGradient(x, y, 10, x, y, r); const d = Math.random() < .5 ? '0,0,0' : '255,255,255';
+    gr.addColorStop(0, `rgba(${d},.05)`); gr.addColorStop(1, `rgba(${d},0)`); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
+  for (let k = 0; k < 2600; k++) { const z = 2 + Math.random() * 3.5; g.fillStyle = Math.random() < .5 ? `rgba(70,64,58,${.04 + Math.random() * .08})` : `rgba(240,236,228,${.04 + Math.random() * .08})`;
+    g.beginPath(); g.ellipse(Math.random() * S, Math.random() * S, z, z * (.6 + Math.random() * .4), Math.random() * 3, 0, Math.PI * 2); g.fill(); }
+  const vein = (x, y, len, w) => { g.beginPath(); g.moveTo(x, y); let a = Math.random() * 6.28;
+    for (let k = 0; k < len; k++) { a += (Math.random() - .5) * .7; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y);
+      if (Math.random() < .04) vein(x, y, len / 3 | 0, w * .6); }
+    g.strokeStyle = `rgba(235,232,225,${.55 + Math.random() * .4})`; g.lineWidth = w; g.stroke(); };
+  if (0) for (let i = 0; i < 9; i++) vein(Math.random() * S, Math.random() * S, 50 + Math.random() * 70, 1.5 + Math.random() * 3);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16;
+  const mat = new THREE.MeshStandardMaterial({ map: t, color: 0xa4a4a4, roughness: .6, metalness: 0 });   // dịu lại cho giống đá xám bên nội thất dưới nắng ngoại thất
+  const rough = (geo, amt, seed) => {   // làm méo bề mặt cho giống đá tự nhiên
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);
+      const k = 1 + amt * (Math.sin(a * 3 + seed) * .6 + Math.sin(a * 5 + seed * 2.3) * .3 + Math.sin(y * 9 + seed) * .25);
+      p.setXYZ(i, x * k, y, z * k); }
+    geo.computeVertexNormals(); return geo; };
+  const grp = new THREE.Group(); grp.position.set(39.55, 0, -90.45); grp.rotation.y = .35; scene.add(grp);
+  const add = (geo, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; grp.add(m); return m; };
+  // mặt bàn: tấm đá hình tự do ~1.5 × 1.05 m, dày 12 cm, cao 72 cm
+  const top = rough(new THREE.CylinderGeometry(.72, .7, .12, 48, 3), .09, 1.7); top.scale(1, 1, .72); add(top, 0, .66, 0);
+  // chân bàn: khối đá to thắt giữa
+  const base = rough(new THREE.CylinderGeometry(.34, .44, .6, 32, 6), .14, 4.2); base.scale(1.15, 1, .8);
+  const bp = base.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), s = 1 - .22 * Math.cos(y / .3 * Math.PI / 2); bp.setX(i, bp.getX(i) * s); bp.setZ(i, bp.getZ(i) * s); }
+  base.computeVertexNormals(); add(base, 0, .3, 0);
+  // 6 đôn đá quanh bàn
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3, r = 1.12;
+    const st = rough(new THREE.CylinderGeometry(.2, .22, .42, 28, 4), .16, i * 1.9 + .5); st.scale(1.1, 1, .85);
+    add(st, Math.cos(a) * r, .21, Math.sin(a) * r * .8, a); }
+  LAYER.khac.push(grp);
+}
+
 function setLayer(k, v) { LAYER[k].forEach(m => m.visible = v); LAYER_OFF[k].forEach(m => m.visible = !v); }
 // ---------- Bảng ẩn / hiện lớp (thêm lớp mới: thêm vào LAYERS và LAYER) ----------
 const LAYERS = [['nha', 'Nhà chính'], ['khac', 'Sân vườn, khác'], ['tho2', 'Phòng thờ 2'], ['tudong', 'Tủ đông'], ['xemay', 'Xe máy'], ['maygiat', 'Máy giặt'], ['maiton', 'Mái tôn'], ['rao', 'Tường rào, cổng'], ['wc', 'Nhà vệ sinh (WC)']];
@@ -829,6 +866,7 @@ loader.load(params.get('model') || 'model.glb', g => {
   }
   if (SHOT && !params.has('labels')) labels.forEach(l => l.visible = false);
   if (STYLE2) applyStyle2(root);
+  stoneTableSet();
   layerHouseRest(root);
   { const c = cladBox(55.15, 55.17, 0, .748, -92.34, -84.32); scene.add(c); LAYER.nha.push(c); }   // ốp đá chân tường hông phải (x = 55.14), dày 2 cm
   initLayers();
