@@ -799,7 +799,7 @@ function stoneTableSet() {
 function livingWindow() {
   const K = new THREE.Box3(new THREE.Vector3(49.50, 1.64, -84.57), new THREE.Vector3(50.92, 3.11, -84.33));   // cửa sổ bếp
   const L = new THREE.Box3(new THREE.Vector3(42.80, 1.50, -84.57), new THREE.Vector3(44.28, 3.55, -84.33));   // cửa sổ phòng khách cũ
-  const DX = (42.841 + 44.242) / 2 - (49.511 + 50.911) / 2, V = new THREE.Vector3();
+  const DX = (42.292 + 46.971) / 2 - (49.511 + 50.911) / 2, V = new THREE.Vector3();
   const OLD = ['Nhôm singfa', 'Kính', 'Metal Color_A10', 'Aluminium Color M08'];   // giữ lại mặt vách ô cửa cũ (bịt bù trên/dưới)
   const out = new Map(), meshes = []; scene.traverse(o => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
@@ -828,7 +828,7 @@ function livingWindow() {
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m);
   }
   // khoét lỗ tường (mặt ngoài z≈-84.34 và mặt trong z≈-84.56) đúng kích thước cửa sổ bếp, rồi ốp 4 mặt vách ô cửa
-  const H0 = [42.841, 1.65], H1 = [44.242, 3.10], wallTris = new Map();
+  const H0 = [43.931, 1.65], H1 = [45.332, 3.10], wallTris = new Map();
   const clip = (poly, ax, v, keepLess) => { const r = []; for (let k = 0; k < poly.length; k++) { const a = poly[k], b = poly[(k + 1) % poly.length];
       const ia = keepLess ? a[ax] <= v : a[ax] >= v, ib = keepLess ? b[ax] <= v : b[ax] >= v;
       if (ia) r.push(a); if (ia !== ib) { const t = (v - a[ax]) / (b[ax] - a[ax]); r.push(a.map((x, i) => x + (b[i] - x) * t)); } } return r; };
