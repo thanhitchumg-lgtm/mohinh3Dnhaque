@@ -617,16 +617,7 @@ function brightenBits(root) {
   root.traverse(o => { if (!o.isMesh || o.material.name !== 'Brick Tumbled') return;
     o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
     if (b.max.x < 41.6 && b.min.y > 3) o.visible = false; });
-  scene.add(cladBox(41.465, 41.49, 3.55, 4.21, -92.34, -88.56));        // cùng loại gạch thẻ với chân nhà lối vào sân bên phải
-  // mặt tiền (các mặt tường quay về phía cổng, bên trái nhà) sáng lên cho đồng màu mặt hông đang có nắng
-  const front = new Map();
-  splitTris(root, 'mattien', (P, o) => {
-    if (o.material.color.getHex() !== CREAM) return false;
-    if (!P.every(q => Math.abs(q[0] - P[0][0]) < .003) || P[0][0] > 47) return false;   // mặt đứng song song trục z, nửa trước nhà
-    return true;
-  }, new Set(Object.values(LAYER).flat()));
-  for (const m of LAYER.mattien) { if (!front.has(m.material)) { const c = m.material.clone(); c.emissive.set(0x3a342b); front.set(m.material, c); } m.material = front.get(m.material); }
-  LAYER.mattien.length = 0;
+  scene.add(cladBox(41.465, 41.49, 3.676, 4.116, -91.398, -89.498));   // đá thẻ chỉ ốp ngay trên cửa sổ phòng thờ
 }
 
 // ===== Bộ màu theo ảnh render (trời xanh, tường trắng, dải chân tường xanh than, bậc đá xám, cửa gỗ vàng cam) =====
@@ -862,6 +853,77 @@ function livingWindow() {
   rev(H0[0] - .01, H0[0], H0[1], H1[1]); rev(H1[0], H1[0] + .01, H0[1], H1[1]); rev(H0[0], H1[0], H1[1], H1[1] + .01);
 }
 
+// ===== Cửa sổ phòng thờ cao thêm 30 cm, bỏ gờ ngang dưới dải đá cũ, trả tường trơn hai bên =====
+function tallWorshipWindow() {
+  const V = new THREE.Vector3(), meshes = [], out = new Map(); let wallMat = null;
+  const H = { z0: -91.299, z1: -89.599, y0: .75, y1: 3.551 };               // ô cửa mới trên tường
+  const all = (P, i, a, b) => P.every(v => v[i] >= a && v[i] <= b);
+  const clip = (poly, ax, val, less) => { const r = []; for (let k = 0; k < poly.length; k++) { const a = poly[k], b = poly[(k + 1) % poly.length];
+    const ia = less ? a[ax] <= val : a[ax] >= val, ib = less ? b[ax] <= val : b[ax] >= val;
+    if (ia) r.push(a); if (ia !== ib) { const t = (val - a[ax]) / (b[ax] - a[ax]); r.push(a.map((x, i) => x + (b[i] - x) * t)); } } return r; };
+  scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    const g = o.geometry, p = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+    const idx = g.index ? g.index.array : null, cnt = idx ? idx.length : p.count, keep = [], wall = o.material.name === 'default_face_material';
+    let changed = false; o.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromBufferAttribute(p).applyMatrix4(o.matrixWorld);   // bỏ qua nhanh vật ở xa mặt tiền phòng thờ
+    if (!bb.intersectsBox(new THREE.Box3(new THREE.Vector3(41.43, .7, -92.35), new THREE.Vector3(41.72, 4.2, -88.54)))) continue;
+    for (let t = 0; t < cnt; t += 3) {
+      const ids = [0, 1, 2].map(k => idx ? idx[t + k] : t + k);
+      // mỗi đỉnh: [x, y, z, pháp tuyến ×3, u, v] theo toạ độ thật
+      const P = ids.map(i => { V.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); const q = [V.x, V.y, V.z];
+        if (nor) V.fromBufferAttribute(nor, i).transformDirection(o.matrixWorld); else V.set(-1, 0, 0);
+        return [...q, V.x, V.y, V.z, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0]; });
+      if (!all(P, 0, 41.43, 41.72) || !all(P, 2, -92.35, -88.54)) { keep.push(...ids); continue; }
+      const flat = x => P.every(v => Math.abs(v[0] - x) < .004);
+      let pieces = null;
+      if (wall && all(P, 0, 41.43, 41.503) && all(P, 1, 3.498, 3.603)) pieces = [];                // gờ ngang cũ: bỏ
+      else if (wall && (flat(41.492) || flat(41.712))) {                                            // mặt tường: khoét ô cửa cao hơn
+        wallMat = wallMat || o.material;
+        const ys = P.map(v => v[1]), zs = P.map(v => v[2]);
+        if (Math.max(...zs) > H.z0 && Math.min(...zs) < H.z1 && Math.max(...ys) > H.y0 && Math.min(...ys) < H.y1) {
+          const mid = clip(clip(P, 2, H.z0, false), 2, H.z1, true);
+          pieces = [clip(P, 2, H.z0, true), clip(P, 2, H.z1, false), clip(mid, 1, H.y0, true), clip(mid, 1, H.y1, false)];
+        }
+      } else if (all(P, 0, 41.485, 41.72) && all(P, 2, -91.301, -89.597) && all(P, 1, 1.649, 3.262)) {   // cánh + khung cửa sổ: kéo cao
+        pieces = [P.map(v => { const q = v.slice(); q[1] = 1.65 + (q[1] - 1.65) * 1.9 / 1.6; return q; })];
+      } else if (wall && all(P, 2, -91.512, -89.386) && P.some(v => v[1] >= 3.24 && v[1] <= 3.38)) {      // chỉ trên cửa + má cửa: nâng 30 cm
+        pieces = [P.map(v => { const q = v.slice(); if (q[1] >= 3.24 && q[1] <= 3.38) q[1] += .3; return q; })];
+      }
+      if (!pieces) { keep.push(...ids); continue; }
+      changed = true;
+      const arr = out.get(o.material) || out.set(o.material, []).get(o.material);
+      for (const poly of pieces) for (let k = 1; k + 1 < poly.length; k++) arr.push(poly[0], poly[k], poly[k + 1]);
+    }
+    if (changed) { if (!g.index) g.setIndex([...Array(p.count).keys()]); g.setIndex(keep); }
+  }
+  for (const [mat, vs] of out) { if (!vs.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(vs.flatMap(v => v.slice(0, 3)), 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(vs.flatMap(v => v.slice(3, 6)), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(vs.flatMap(v => v.slice(6, 8)), 2));
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
+  // tường trơn ở chỗ dải đá và gờ cũ
+  for (const [z0, z1, y0] of [[-92.338, H.z0, 3.5], [H.z1, -88.558, 3.5], [H.z0, H.z1, H.y1]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.02, 4.116 - y0, z1 - z0), wallMat);
+    b.position.set(41.5015, (y0 + 4.116) / 2, (z0 + z1) / 2); b.castShadow = b.receiveShadow = true; scene.add(b);
+  }
+}
+
+// ===== Tường nhà trắng sáng: mặt tiền và mặt hông đồng màu (bù thêm sáng cho mặt ít nắng) =====
+function whiteWalls() {
+  const done = new Set();
+  scene.traverse(o => {
+    const m = o.material; if (!o.isMesh || Array.isArray(m) || done.has(m) || m.color.getHex() !== 0xf7f7f5) return;
+    done.add(m); m.emissive.set(0x000000);
+    m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      vec3 wn = abs(inverseTransformDirection(normal, viewMatrix));
+      totalEmissiveRadiance += vec3(.050, .056, .068) * step(.7, wn.x) + vec3(.112, .122, .140) * step(.7, wn.z);`); };
+    m.needsUpdate = true;
+  });
+}
+
 function setLayer(k, v) { LAYER[k].forEach(m => m.visible = v); LAYER_OFF[k].forEach(m => m.visible = !v); }
 // ---------- Bảng ẩn / hiện lớp (thêm lớp mới: thêm vào LAYERS và LAYER) ----------
 const LAYERS = [['nha', 'Nhà chính'], ['khac', 'Sân vườn, khác'], ['tho2', 'Phòng thờ 2'], ['tudong', 'Tủ đông'], ['xemay', 'Xe máy'], ['maygiat', 'Máy giặt'], ['maiton', 'Mái tôn'], ['rao', 'Tường rào, cổng'], ['wc', 'Nhà vệ sinh (WC)']];
@@ -908,6 +970,7 @@ loader.load(params.get('model') || 'model.glb', g => {
   brightenBits(root);
   worshipFront(root);
   livingWindow();
+  tallWorshipWindow();
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
   box.getCenter(C); C.y = box.min.y; R = Math.max(size.x, size.z) * .75;
   controls.maxDistance = R * 8; controls.minDistance = .3;
@@ -924,7 +987,7 @@ loader.load(params.get('model') || 'model.glb', g => {
     const o = new CSS2DObject(d); o.position.set(x, y ?? box.min.y + (box.max.y - box.min.y) * .72, z); scene.add(o); labels.push(o);
   }
   if (SHOT && !params.has('labels')) labels.forEach(l => l.visible = false);
-  if (STYLE2) applyStyle2(root);
+  if (STYLE2) { applyStyle2(root); whiteWalls(); }
   stoneTableSet();
   layerHouseRest(root);
   { const c = cladBox(55.15, 55.17, 0, .748, -92.34, -84.32); scene.add(c); LAYER.nha.push(c); }   // ốp đá chân tường hông phải (x = 55.14), dày 2 cm
