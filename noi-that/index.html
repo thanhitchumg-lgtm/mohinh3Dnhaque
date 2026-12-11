@@ -505,7 +505,6 @@ function plantSoil(px, py, y0, s) { // bụi cây trồng trong bồn
 // (đã bỏ bồn hoa ở sảnh phòng thờ)
 // (đã bỏ cây lớn góc kệ tivi: chỗ mở cửa phòng khách → phòng thờ)
 plant(362, 812, 1.0, .35);          // cây nhỏ đầu sofa
-plant(722, 782, 1.35, .42);          // cây lớn cuối sofa
 
 
 plant = inLayer(plant, 'cay'); plantSoil = inLayer(plantSoil, 'cay');
@@ -513,7 +512,7 @@ CUR = 'tuong';
 // ---------- Tường ----------
 wall('x', 10, 35, 225, 1685, H);                                                             // tường hậu
 wall('z', 1660, 1685, 10, 867, H, [{ a: 270, b: 390, t: 'win' }, { a: 430, b: 512, t: 'door' }, { a: 545, b: 640, t: 'win' }]);
-wall('x', 843, 867, 310, 1685, H, [{ a: 421, b: 569, t: 'win' }, { a: 812, b: 938, t: 'door' }, { a: 1082, b: 1230, t: 'win' }]); // mặt tiền (thêm cửa sổ phòng khách 1.48 m như cửa sổ bếp)
+wall('x', 843, 867, 310, 1685, H, [{ a: 499.5, b: 647.5, t: 'win' }, { a: 812, b: 938, t: 'door' }, { a: 1082, b: 1230, t: 'win' }]); // mặt tiền (thêm cửa sổ phòng khách 1.48 m như cửa sổ bếp)
 wall('z', 310, 335, 413, 867, H, [{ a: 505, b: 771, t: 'door' }]); // tường sảnh vào phòng khách
 wall('z', 225, 247, 10, 413, H, [{ a: 120, b: 305, t: 'hole' }]);                           // tường phòng thờ: ô cửa sổ chờ 1.85 x 1.3 m (bệ 0.9, đỉnh 2.2) tại chỗ cửa đi cũ
 wall('x', 398, 413, 225, 1685, H, [{ a: 345, b: 432, t: 'door' }, { a: 858, b: 945, t: 'door' }, { a: 1010, b: 1095, t: 'door' }, { a: 1548, b: 1636, t: 'door' }]);
@@ -659,12 +658,10 @@ function sofaFab(x1, y1, x2, y2, back) { // khối sofa chữ nhật, lưng ở 
     bx(x3 - x0 - .02, .14, z3 - z0 - .04, mSofaGrey, (x0 + x3) / 2, .45, (z0 + z3) / 2);
   }
 }
-sofaFab(395, 752, 680, 838, 's');                                  // văng chính
-sofaFab(395, 680, 472, 752, 'w');                                  // đoạn chaise
-bx(.4, .34, .12, mWhite, X(420), .66, Z(795)).rotation.set(-.3, .5, .2);   // gối tựa
-bx(.4, .34, .12, mSofaGrey2, X(655), .66, Z(795)).rotation.set(-.3, -.5, -.2);
+sofaFab(432, 752, 772.5, 838, 's');                                  // văng chính
+sofaFab(432, 680, 509, 752, 'w');                                  // đoạn chaise
 // ghế đơn khung gỗ đệm xám
-(() => { const x1 = 683, y1 = 626, x2 = 762, y2 = 719;
+(() => { const x1 = 718, y1 = 626, x2 = 797, y2 = 719;
   pr(x1, y1, x2, y2, .1, .04, mOak);
   for (const [a, b] of [[x1 + 3, y1 + 3], [x2 - 3, y1 + 3], [x1 + 3, y2 - 3], [x2 - 3, y2 - 3]]) pr(a - 3, b - 3, a + 3, b + 3, 0, .42, mOak);
   pr(x1 + 5, y1, x2, y2, .14, .3, mSofaGrey); pr(x2 - 14, y1, x2, y2, .14, .7, mSofaGrey2);   // đệm + lưng
@@ -673,9 +670,9 @@ bx(.4, .34, .12, mSofaGrey2, X(655), .66, Z(795)).rotation.set(-.3, -.5, -.2);
 // thảm phòng khách viền hoa văn dưới bàn trà
 floorRect(485, 617, 683, 752, M({ map: tex(keyRugCanvas(), 1, 1, Math.PI / 2), roughness: 1, color: 0xc2a888 }), .006, .04);   // thảm phòng khách dày 4 cm
 // bàn trà gỗ sồi
-pr(517, 652, 614, 706, .4, .05, mOak);
-for (const [a, b] of [[522, 657], [609, 657], [522, 701], [609, 701]]) pr(a - 3, b - 3, a + 3, b + 3, 0, .4, mOak);
-plantSoil(540, 678, .45, .35); pr(575, 672, 595, 690, .45, .03, mWhiteGloss);
+pr(581.5, 652, 678.5, 706, .4, .05, mOak);
+for (const [a, b] of [[586.5, 657], [673.5, 657], [586.5, 701], [673.5, 701]]) pr(a - 3, b - 3, a + 3, b + 3, 0, .4, mOak);
+plantSoil(604.5, 678, .45, .35); pr(639.5, 672, 659.5, 690, .45, .03, mWhiteGloss);
 // kệ TV gỗ sồi thấp, ngăn kéo trắng; TV treo tường trơn
 { const K = 40;   // dời kệ + TV sang phải 40 cm cho cân phòng khách (bên trái đã có cửa sang phòng thờ)
 pr(465 + K, 413, 715 + K, 460, 0, .08, mGroove); pr(465 + K, 413, 715 + K, 460, .08, .3, mOak);
