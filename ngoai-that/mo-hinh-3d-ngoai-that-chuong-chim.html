@@ -933,8 +933,8 @@ function birdHouse() {
     for (let t = 0; t < (ix ? ix.length : p.count); t += 3) { const i = ix ? ix[t] : t, j = ix ? ix[t + 1] : t + 1;
       a.fromBufferAttribute(p, i).applyMatrix4(tile.matrixWorld); b.fromBufferAttribute(p, j).applyMatrix4(tile.matrixWorld);
       const du = Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j)); if (a.x > 50 && du > 1e-4) { S = a.distanceTo(b) / du; break; } } }
-  const XE = 55.14, YE0 = 4.85, SL = 2.73 / 4.27, zc = -86.9535, W = .9, CAP = 1.4, XF = 55.14, H = .85, OV = .15, RISE = .5;
-  const yf = YE0 + (XE - XF) * SL, ye = yf + H, yr = ye + RISE, xb = XE - (ye - YE0) / SL, xr = XE - (yr - YE0) / SL, hw = W / 2, hc = CAP / 2, xo = XF - OV;
+  const XE = 55.14, YE0 = 4.85, SL = 2.73 / 4.27, zc = -86.9535, W = .9, CAP = 1.4, XF = 55.14, H = .85, RISE = .5;
+  const yf = YE0 + (XE - XF) * SL, ye = yf + H, yr = ye + RISE, xb = XE - (ye - YE0) / SL, xr = XE - (yr - YE0) / SL, hw = W / 2, hc = CAP / 2, xo = XF + .02;   // sàn bê tông nhô ra khỏi mặt cửa chớp 2 cm
   const T = { roof: [], white: [], lou: [] }, P = (x, y, z) => [x, y, zc + z];
   const tri = (k, a, b, c) => T[k].push(a, b, c), quad = (k, a, b, c, d) => T[k].push(a, b, c, a, c, d);
   quad('lou', P(XF, yf, -hw), P(XF, yf, hw), P(XF, ye, hw), P(XF, ye, -hw));                                    // lá sách (kính mờ)
@@ -943,7 +943,9 @@ function birdHouse() {
   for (const z of [-hw, hw]) tri('white', P(XF, yf, z), P(XF, ye, z), P(xb, ye, z));                             // hai vách bên
   const A = P(xo, ye, hc), A2 = P(xo, ye, -hc), B = P(xb, ye, hc), B2 = P(xb, ye, -hc), R0 = P(xo - hc, yr, 0), R1 = P(xr, yr, 0);
   tri('roof', A, A2, R0); quad('roof', A, B, R1, R0); quad('roof', A2, R0, R1, B2);                             // mái 4 mái cùng ngói với mái chính
-  quad('white', P(xo, ye - .09, -hc), P(xo, ye - .09, hc), P(xo, ye, hc), P(xo, ye, -hc));                      // diềm trắng phía trước
+  quad('white', P(xo, ye - .09, -hc), P(xo, ye - .09, hc), P(xo, ye, hc), P(xo, ye, -hc));                      // mặt trước sàn bê tông
+  quad('white', P(xo, ye - .09, -hc), P(xb, ye - .09, -hc), P(xb, ye - .09, hc), P(xo, ye - .09, hc));          // mặt dưới sàn, phủ từ cửa chớp vào mái chính
+  for (const z of [-hc, hc]) quad('white', P(xo, ye - .09, z), P(xb, ye - .09, z), P(xb, ye, z), P(xo, ye, z));  // hai mép bên sàn
   const mats = { roof: tile.material.clone(), white: new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: .7 }), lou: new THREE.MeshStandardMaterial({ color: 0xa9bccb, roughness: .35, metalness: .1 }) };
   mats.roof.side = THREE.DoubleSide; mats.white.side = mats.lou.side = THREE.DoubleSide;
   for (const k of Object.keys(T)) {
