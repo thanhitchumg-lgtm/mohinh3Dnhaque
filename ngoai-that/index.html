@@ -924,6 +924,43 @@ function whiteWalls() {
   });
 }
 
+// ===== Chuồng chim (cửa thông gió) trên mái sau, sát mép ngói phía cục nóng điều hoà =====
+function birdHouse() {
+  let tile = null; scene.traverse(o => { if (!tile && o.isMesh && !Array.isArray(o.material) && o.material.name === '[Roofing Shingles GAF Estates]1') tile = o; });
+  if (!tile) return;
+  // tỉ lệ ngói: mét trên một đơn vị UV, đo từ chính mái chính
+  let S = 1; { const g = tile.geometry, p = g.attributes.position, uv = g.attributes.uv, ix = g.index ? g.index.array : null, a = new THREE.Vector3(), b = new THREE.Vector3(); tile.updateMatrixWorld(true);
+    for (let t = 0; t < (ix ? ix.length : p.count); t += 3) { const i = ix ? ix[t] : t, j = ix ? ix[t + 1] : t + 1;
+      a.fromBufferAttribute(p, i).applyMatrix4(tile.matrixWorld); b.fromBufferAttribute(p, j).applyMatrix4(tile.matrixWorld);
+      const du = Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j)); if (a.x > 50 && du > 1e-4) { S = a.distanceTo(b) / du; break; } } }
+  const XE = 55.14, YE0 = 4.85, SL = 2.73 / 4.27, zc = -86.9535, W = .9, CAP = 1.4, XF = 55.14, H = .85, RISE = .5;
+  const yf = YE0 + (XE - XF) * SL, ye = yf + H, yr = ye + RISE, xb = XE - (ye - YE0) / SL, xr = XE - (yr - YE0) / SL, hw = W / 2, hc = CAP / 2, xo = XF + .02;   // sàn bê tông nhô ra khỏi mặt cửa chớp 2 cm
+  const T = { roof: [], white: [], lou: [] }, P = (x, y, z) => [x, y, zc + z];
+  const tri = (k, a, b, c) => T[k].push(a, b, c), quad = (k, a, b, c, d) => T[k].push(a, b, c, a, c, d);
+  quad('lou', P(XF, yf, -hw), P(XF, yf, hw), P(XF, ye, hw), P(XF, ye, -hw));                                    // lá sách (kính mờ)
+  for (const [z0, z1] of [[-hw, -hw + .06], [hw - .06, hw]]) quad('white', P(XF + .01, yf, z0), P(XF + .01, yf, z1), P(XF + .01, ye, z1), P(XF + .01, ye, z0));   // hai cột khung
+  for (let i = 0; i < 6; i++) { const y = yf + H * i / 5; quad('white', P(XF + .012, y - .012, -hw), P(XF + .012, y - .012, hw), P(XF + .012, y + .012, hw), P(XF + .012, y + .012, -hw)); }   // 5 thanh ngang
+  for (const z of [-hw, hw]) tri('white', P(XF, yf, z), P(XF, ye, z), P(xb, ye, z));                             // hai vách bên
+  const A = P(xo, ye, hc), A2 = P(xo, ye, -hc), B = P(xb, ye, hc), B2 = P(xb, ye, -hc), R0 = P(xo - hc, yr, 0), R1 = P(xr, yr, 0);
+  tri('roof', A, A2, R0); quad('roof', A, B, R1, R0); quad('roof', A2, R0, R1, B2);                             // mái 4 mái cùng ngói với mái chính
+  quad('white', P(xo, ye - .09, -hc), P(xo, ye - .09, hc), P(xo, ye, hc), P(xo, ye, -hc));                      // mặt trước sàn bê tông
+  quad('white', P(xo, ye - .09, -hc), P(xb, ye - .09, -hc), P(xb, ye - .09, hc), P(xo, ye - .09, hc));          // mặt dưới sàn, phủ từ cửa chớp vào mái chính
+  for (const z of [-hc, hc]) quad('white', P(xo, ye - .09, z), P(xb, ye - .09, z), P(xb, ye, z), P(xo, ye, z));  // hai mép bên sàn
+  const mats = { roof: tile.material.clone(), white: new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: .7 }), lou: new THREE.MeshStandardMaterial({ color: 0xa9bccb, roughness: .35, metalness: .1 }) };
+  mats.roof.side = THREE.DoubleSide; mats.white.side = mats.lou.side = THREE.DoubleSide;
+  for (const k of Object.keys(T)) {
+    const v = T[k]; if (!v.length) continue;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v.flat(), 3));
+    if (k === 'roof') { const uv = [], E = new THREE.Vector3(), F = new THREE.Vector3(), N = new THREE.Vector3();    // UV phẳng theo từng mặt, đúng tỉ lệ ngói
+      for (let t = 0; t < v.length; t += 3) { const a = new THREE.Vector3(...v[t]), b = new THREE.Vector3(...v[t + 1]), c = new THREE.Vector3(...v[t + 2]);
+        N.subVectors(b, a).cross(F.subVectors(c, a)).normalize(); E.set(0, 0, 1).cross(N); if (E.lengthSq() < 1e-6) E.set(1, 0, 0); E.normalize(); F.crossVectors(N, E);
+        for (const q of [a, b, c]) uv.push(q.dot(E) / S, q.dot(F) / S); }
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mats[k]); m.castShadow = m.receiveShadow = true; scene.add(m); LAYER.nha.push(m);
+  }
+}
+
 function setLayer(k, v) { LAYER[k].forEach(m => m.visible = v); LAYER_OFF[k].forEach(m => m.visible = !v); }
 // ---------- Bảng ẩn / hiện lớp (thêm lớp mới: thêm vào LAYERS và LAYER) ----------
 const LAYERS = [['nha', 'Nhà chính'], ['khac', 'Sân vườn, khác'], ['tho2', 'Phòng thờ 2'], ['tudong', 'Tủ đông'], ['xemay', 'Xe máy'], ['maygiat', 'Máy giặt'], ['maiton', 'Mái tôn'], ['rao', 'Tường rào, cổng'], ['wc', 'Nhà vệ sinh (WC)']];
@@ -971,6 +1008,7 @@ loader.load(params.get('model') || 'model.glb', g => {
   worshipFront(root);
   livingWindow();
   tallWorshipWindow();
+  birdHouse();
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
   box.getCenter(C); C.y = box.min.y; R = Math.max(size.x, size.z) * .75;
   controls.maxDistance = R * 8; controls.minDistance = .3;
