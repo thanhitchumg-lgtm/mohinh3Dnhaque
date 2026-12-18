@@ -1048,7 +1048,7 @@ function savePNG(canvas, name) {
   const blob = new Blob([u8], { type: 'image/png' });
   const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let file = null; try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
-  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (file && (IOS || matchMedia('(pointer:coarse)').matches) && navigator.canShare && navigator.canShare({ files: [file] })) {   // PC: tải thẳng, không mở bảng Chia sẻ
     navigator.share({ files: [file] }).catch(err => { if (err && err.name !== 'AbortError') showPNG(url); });
     return;
   }
