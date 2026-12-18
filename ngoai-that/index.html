@@ -933,7 +933,7 @@ function birdHouse() {
     for (let t = 0; t < (ix ? ix.length : p.count); t += 3) { const i = ix ? ix[t] : t, j = ix ? ix[t + 1] : t + 1;
       a.fromBufferAttribute(p, i).applyMatrix4(tile.matrixWorld); b.fromBufferAttribute(p, j).applyMatrix4(tile.matrixWorld);
       const du = Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j)); if (a.x > 50 && du > 1e-4) { S = a.distanceTo(b) / du; break; } } }
-  const XE = 55.14, YE0 = 4.85, SL = 2.73 / 4.27, zc = -86.9535, W = .9, CAP = 1.4, XF = 55.14, H = .85, RISE = .5;
+  const XE = 55.14, YE0 = 4.85, SL = 2.73 / 4.27, zc = -88.09, W = .9, CAP = 1.4, XF = 55.14, H = .85, RISE = .5;
   const yf = YE0 + (XE - XF) * SL, ye = yf + H, yr = ye + RISE, xb = XE - (ye - YE0) / SL, xr = XE - (yr - YE0) / SL, hw = W / 2, hc = CAP / 2, xo = XF + .02;   // sàn bê tông nhô ra khỏi mặt cửa chớp 2 cm
   const T = { roof: [], white: [], lou: [] }, P = (x, y, z) => [x, y, zc + z];
   const tri = (k, a, b, c) => T[k].push(a, b, c), quad = (k, a, b, c, d) => T[k].push(a, b, c, a, c, d);
