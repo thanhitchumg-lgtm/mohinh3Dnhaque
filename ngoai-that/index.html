@@ -617,7 +617,6 @@ function brightenBits(root) {
   root.traverse(o => { if (!o.isMesh || o.material.name !== 'Brick Tumbled') return;
     o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
     if (b.max.x < 41.6 && b.min.y > 3) o.visible = false; });
-  scene.add(cladBox(41.465, 41.49, 3.676, 4.116, -91.398, -89.498));   // đá thẻ chỉ ốp ngay trên cửa sổ phòng thờ
 }
 
 // ===== Bộ màu theo ảnh render (trời xanh, tường trắng, dải chân tường xanh than, bậc đá xám, cửa gỗ vàng cam) =====
@@ -856,7 +855,7 @@ function livingWindow() {
 // ===== Cửa sổ phòng thờ cao thêm 30 cm, bỏ gờ ngang dưới dải đá cũ, trả tường trơn hai bên =====
 function tallWorshipWindow() {
   const V = new THREE.Vector3(), meshes = [], out = new Map(); let wallMat = null;
-  const H = { z0: -91.299, z1: -89.599, y0: .75, y1: 3.551 };               // ô cửa mới trên tường
+  const H = { z0: -91.299, z1: -89.599, y0: .75, y1: 3.551 }, YB = 1.50;   // YB: đáy cửa sổ mới               // ô cửa mới trên tường
   const all = (P, i, a, b) => P.every(v => v[i] >= a && v[i] <= b);
   const clip = (poly, ax, val, less) => { const r = []; for (let k = 0; k < poly.length; k++) { const a = poly[k], b = poly[(k + 1) % poly.length];
     const ia = less ? a[ax] <= val : a[ax] >= val, ib = less ? b[ax] <= val : b[ax] >= val;
@@ -885,10 +884,15 @@ function tallWorshipWindow() {
           const mid = clip(clip(P, 2, H.z0, false), 2, H.z1, true);
           pieces = [clip(P, 2, H.z0, true), clip(P, 2, H.z1, false), clip(mid, 1, H.y0, true), clip(mid, 1, H.y1, false)];
         }
+      } else if (!wall && all(P, 0, 41.485, 41.72) && all(P, 2, -91.301, -89.597) && all(P, 1, 1.649, 3.262)) {   // cánh + khung gỗ cũ: bỏ, thay cửa nhôm kính
+        pieces = [];
       } else if (all(P, 0, 41.485, 41.72) && all(P, 2, -91.301, -89.597) && all(P, 1, 1.649, 3.262)) {   // cánh + khung cửa sổ: kéo cao
-        pieces = [P.map(v => { const q = v.slice(); q[1] = 1.65 + (q[1] - 1.65) * 1.9 / 1.6; return q; })];
+        pieces = [P.map(v => { const q = v.slice(); q[1] = YB + (q[1] - 1.65) * (3.55 - YB) / 1.6; return q; })];
+      } else if (wall && all(P, 0, 41.485, 41.715) && all(P, 2, -91.315, -89.585) && all(P, 1, .74, 1.66)) {
+        pieces = P.every(v => Math.abs(v[1] - .75) < .01) ? [] : P.every(v => Math.abs(v[1] - 1.65) < .01) ? [P.map(v => { const q = v.slice(); q[1] = YB; return q; })] : [clip(P, 1, YB, false)];
+      } else if (wall && all(P, 0, 41.43, 41.503) && all(P, 2, -91.512, -89.386) && all(P, 1, .74, .76)) { pieces = [];
       } else if (wall && all(P, 2, -91.512, -89.386) && P.some(v => v[1] >= 3.24 && v[1] <= 3.38)) {      // chỉ trên cửa + má cửa: nâng 30 cm
-        pieces = [P.map(v => { const q = v.slice(); if (q[1] >= 3.24 && q[1] <= 3.38) q[1] += .3; return q; })];
+        pieces = [clip(P.map(v => { const q = v.slice(); if (q[1] >= 3.24 && q[1] <= 3.38) q[1] += .3; q[2] = Math.min(-89.50, Math.max(-91.40, q[2])); return q; }), 1, YB, false)];
       }
       if (!pieces) { keep.push(...ids); continue; }
       changed = true;
@@ -904,11 +908,28 @@ function tallWorshipWindow() {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(vs.flatMap(v => v.slice(6, 8)), 2));
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m);
   }
-  // tường trơn ở chỗ dải đá và gờ cũ
-  for (const [z0, z1, y0] of [[-92.338, H.z0, 3.5], [H.z1, -88.558, 3.5], [H.z0, H.z1, H.y1]]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(.02, 4.116 - y0, z1 - z0), wallMat);
-    b.position.set(41.5015, (y0 + 4.116) / 2, (z0 + z1) / 2); b.castShadow = b.receiveShadow = true; scene.add(b);
+  const plate = pts => { const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), g = new THREE.ShapeGeometry(sh), p = g.attributes.position;   // mặt tường phẳng liền khối (không có mép)
+    for (let k = 0; k < p.count; k++) p.setXYZ(k, 41.4917, p.getY(k), p.getX(k));
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, wallMat); m.receiveShadow = true; scene.add(m); };
+  plate([[H.z0, .75], [H.z1, .75], [H.z1, YB], [H.z0, YB]]);                                                      // tường kín từ chân đến đáy cửa mới
+  { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .10, 92.34 - 88.56), wallMat);                       // phào dương dưới chân cửa: mép trái nhà → mép tường sảnh
+    b.position.set(41.465, YB - .05, -(92.34 + 88.56) / 2); b.castShadow = b.receiveShadow = true; scene.add(b); }
+  { // cửa nhôm kính 4 ô: khung nhôm xám than, kính xanh ngọc nhạt
+    const fm = new THREE.MeshStandardMaterial({ color: 0x5d6268, roughness: .5, metalness: .3 });
+    const gm = new THREE.MeshPhysicalMaterial({ color: 0xb5ddd6, roughness: .35, metalness: 0, transparent: true, opacity: .62, side: THREE.DoubleSide });
+    const bx = (x0, x1, y0, y1, z0, z1, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = mat === fm; scene.add(m); };
+    const X0 = 41.56, X1 = 41.64, Z0 = H.z0, Z1 = H.z1, Y0 = YB, Y1 = 3.55, t = .06, zm = (Z0 + Z1) / 2;
+    bx(X0, X1, Y0, Y1, Z0, Z0 + t, fm); bx(X0, X1, Y0, Y1, Z1 - t, Z1, fm);                 // khung đứng hai bên
+    bx(X0, X1, Y0, Y0 + t, Z0, Z1, fm); bx(X0, X1, Y1 - t, Y1, Z0, Z1, fm);                 // khung ngang trên, dưới
+    bx(X0, X1, Y0, Y1, zm - .045, zm + .045, fm);                                            // đố giữa to
+    const zq = [(Z0 + zm) / 2, (zm + Z1) / 2]; for (const z of zq) bx(X0 + .01, X1 - .01, Y0 + t, Y1 - t, z - .02, z + .02, fm);   // đố nhỏ chia mỗi cánh làm đôi
+    const cuts = [Z0 + t, zq[0] - .02, zq[0] + .02, zm - .045, zm + .045, zq[1] - .02, zq[1] + .02, Z1 - t];
+    for (let i = 0; i < 8; i += 2) bx(41.595, 41.605, Y0 + t, Y1 - t, cuts[i], cuts[i + 1], gm);   // 4 tấm kính
   }
+  // tường trơn ở chỗ dải đá và gờ cũ
+  plate([[-92.338, 3.5], [H.z0, 3.5], [H.z0, H.y1], [H.z1, H.y1], [H.z1, 3.5], [-88.558, 3.5], [-88.558, 4.116], [-92.338, 4.116]]);   // tường trơn che dải đá + gờ cũ phía trên cửa
+
 }
 
 // ===== Tường nhà trắng sáng: mặt tiền và mặt hông đồng màu (bù thêm sáng cho mặt ít nắng) =====
