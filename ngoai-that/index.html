@@ -538,7 +538,6 @@ function fixFlicker(root) {
   dropCovered(root, ['[Color D05]1'], ['Wood Cherry Original'], [[41.4, .7, -91.4], [42.6, 3.0, -84.9]]); // 2 cánh cửa gỗ hiên trái
   liftTris(root, ['<DarkGray>1'], [[42.2, .74, -84.35], [55.2, 1.44, -84.32]], new THREE.Vector3(0, 0, .005)); // dải sơn tím chân tường
   liftTris(root, ['Material~1'], [[49.9, 3.7, -81.35], [51.3, 3.9, -79.8]], new THREE.Vector3(0, .01, 0));      // tấm che xanh trên khối bể nước
-  scene.add(cladBox(41.49, 55.15, 0, .748, -92.35, -92.34));               // chân nhà mặt sau: gạch thẻ như mặt trước (từ góc tường phòng thờ)
   scene.add(cladBox(55.14, 55.15, 0, .748, -92.35, -84.33));               // chân nhà mặt bên phải
   stoneSkin(root, { x0: 39.4, x1: 40.75, z0: -92.4, z1: -84.36 });          // hè trái: cổ bậc, bệ hoa, mép hè
   stoneSkin(root, { x0: 45.45, x1: 46.6, z0: -84.33, z1: -81.4 });          // bậc lên hiên phải (cạnh chỗ để xe)
@@ -914,6 +913,10 @@ function tallWorshipWindow() {
   plate([[H.z0, .75], [H.z1, .75], [H.z1, YB], [H.z0, YB]]);                                                      // tường kín từ chân đến đáy cửa mới
   { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .10, 92.34 - 88.56), wallMat);                       // phào dương dưới chân cửa: mép trái nhà → mép tường sảnh
     b.position.set(41.465, YB - .05, -(92.34 + 88.56) / 2); b.castShadow = b.receiveShadow = true; scene.add(b); }
+  scene.add(cladBox(41.465, 41.49, .75, YB - .10, -92.338, -88.558));   // gạch thẻ ốp dưới phào chân cửa sổ
+  { const sh = new THREE.Shape([[-55.14, 0], [-41.49, 0], [-41.49, .80], [-55.14, .80]].map(([u, y]) => new THREE.Vector2(u, y))), g = new THREE.ShapeGeometry(sh), p = g.attributes.position;   // sơn tường chân nhà mặt hông trái (giáp nhà hàng xóm, không ốp gạch)
+    for (let k = 0; k < p.count; k++) p.setXYZ(k, -p.getX(k), p.getY(k), -92.3406);
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, wallMat); m.receiveShadow = true; scene.add(m); }
   { // cửa nhôm kính 4 ô: khung nhôm xám than, kính xanh ngọc nhạt
     const fm = new THREE.MeshStandardMaterial({ color: 0x5d6268, roughness: .5, metalness: .3 });
     const gm = new THREE.MeshPhysicalMaterial({ color: 0xb5ddd6, roughness: .35, metalness: 0, transparent: true, opacity: .62, side: THREE.DoubleSide });
